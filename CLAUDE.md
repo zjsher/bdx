@@ -14,21 +14,20 @@ make test
 
 ## Architecture
 
-bdx pairs Beads issues with durable Markdown under `$AGENT_HOME`:
+bdx is a skill pack on top of plain Beads. It has no hooks, helper scripts, or
+files outside the repository it runs in.
 
-- Beads owns agent task identity, status, priority, dependencies, comments, and
-  optional agent-plane sharing.
-- Markdown owns the long-form plan, context dumps, summaries, and decision record.
-- Lifecycle skills (`plan`, `attach`, `check`, `dump`, `summarize`, and `close`)
-  keep those layers linked; implementation and review skills consume that record.
-- A live plan's `status:` is a cached Beads projection. Use
-  `bdx-sync-status <id>` after external changes; never hand-edit `status:` or
-  `sessions:`. Context dumps and summaries remain historical snapshots.
-
-Keep one copy of narrative: Beads fields and comments index the corresponding
-Markdown artifact instead of duplicating its prose. Human trackers are separate,
-explicit links or publications—not mirrored agent-task stores.
-
+- One Beads issue is the whole record: description (goal, context), design
+  (approach, reused seams, what stays unchanged), acceptance, and notes
+  (decisions, progress).
+- Multi-step work is an epic with one child issue per phase, ordered with
+  `bd dep add`. Closing a child marks the phase done.
+- Mid-flight findings go in `bd comment`; finished work gets a closing comment
+  with what shipped and how it was verified, then `bd close --reason`.
+- Skills: `plan`, `triage`, and `reconcile` shape the queue; `build-loop`,
+  `slice`, `slice-loop`, `slice-review`, and `skeleton` implement; `quality-audit`,
+  `care`, and `persona` review.
+- Beads databases are per project; cross-project commands use `bd -C <repo>`.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
 ## Beads Issue Tracker

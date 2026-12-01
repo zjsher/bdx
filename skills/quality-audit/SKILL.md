@@ -1,8 +1,7 @@
 ---
 name: quality-audit
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context.
+  Use when asked to audit, review, or quality-check recent changes.
   Adversarially audit recent changes for security, performance, and maintainability
   with fresh reviewers. Findings are reproduction- and materiality-gated; modes
   range from one reviewer to a verified fleet, with an inline option.
@@ -44,6 +43,7 @@ These govern what you hand a reviewer. `--inline` has no reviewer to hand anythi
 - Give each reviewer ONLY: the file paths in scope, the relevant diff hunks (or instructions to run `git diff -- <paths>` themselves), and pointers to the convention files from Step 0.
 - Do NOT tell reviewers what the change was "supposed to do", why it was implemented this way, or that it "should be fine". No implementation narrative, no design rationale, no excerpts from this conversation. The diff and the code are the whole story.
 - Do NOT hint at expected findings or areas you believe are clean.
+- Tell every reviewer to write any temporary repro file (a spec, a script) outside the repository, such as under `/tmp`, and to delete it when done. A file left in the working tree can be swept into someone else's commit while the review runs.
 
 Every reviewer prompt must include, verbatim:
 

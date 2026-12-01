@@ -1,18 +1,16 @@
 ---
 name: build-loop
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context.
-  Implement a settled BDX milestone in one continuous context, with a tight
-  executable check after each behavior and one independent boundary review. Use
-  slice-loop when correctness needs independent evidence at every increment.
+  Use when asked to implement a settled phase or milestone of a Beads-tracked task.
+  Builds it in one continuous context, with a tight executable check after each
+  behavior and one independent boundary review.
 ---
 
 # build-loop
 
-Build one planned milestone through a tight implementation loop. Keep the implementer
-in context, prove each behavior as it lands, and persist outcomes at milestone
-boundaries.
+Build one planned phase through a tight implementation loop. Keep the implementer
+in context, prove each behavior as it lands, and record outcomes in Beads at the
+phase boundary.
 
 ## Codex host execution (mandatory)
 
@@ -22,42 +20,31 @@ When the harness is Codex, run every shell tool call containing `bd` with
 retry at host level. Claude Code and other non-Codex harnesses must ignore this section
 and use their normal execution path.
 
-## Load the milestone
+## Load the phase
 
-Use the already-attached task. Invoke `bdx:attach` only when no task is attached, or
-`bdx:plan` when new non-trivial work has no durable task. Load one claimed Bead, its
-paired plan, the current milestone, repository instructions, nearby code patterns,
-and the cheapest baseline command for the affected path. Run the baseline before
-editing.
+The Bead is the whole record. Run `bd show <id>` (with comments) for the epic and
+the phase's child issue. If no issue was named, use `bd ready` to find the next
+phase child. Claim it with `bd update <child> --claim`. Read its description, design,
+acceptance and notes, the repository instructions, nearby code patterns, and the
+cheapest baseline command for the affected path. Run the baseline before editing.
 
-Advance when the Bead and plan paths are known, the baseline exits successfully, and
-the milestone names an observable behavior.
+Advance when the child issue is known, the baseline exits successfully, and its
+acceptance names an observable behavior.
 
 ## Choose the assurance level
 
-Use `build-loop` when one implementer can prove the milestone with deterministic
-checks and one independent boundary review.
-
-Use `bdx:slice-loop` when any of these properties applies:
-
-- correctness depends on state or interactions the milestone gate cannot exercise
-  reliably;
-- a mistaken change would be difficult to detect or reverse before affecting others;
-- consequential choices need independent review while the implementation is growing;
-- policy or the user requires independent evidence for each increment.
-
-Base the choice on the properties of this change. A business-domain label alone does
-not determine the assurance level.
-
-Advance with `build-loop` when the milestone has a reliable boundary proof and one
-boundary review supplies the required assurance.
+Use `build-loop` when one implementer can prove the phase with deterministic checks
+and one independent boundary review. Use `bdx:slice-loop` instead when correctness
+depends on state the phase gate cannot exercise reliably, a mistake would be hard to
+detect or reverse before it affects others, consequential choices need independent
+review while the code grows, or policy requires evidence for each increment.
 
 ## Lock the contract
 
 Inspect the real seam, then emit:
 
 ```text
-build-loop: <milestone>
+build-loop: <phase>
 Behavior   <observable behavior that will exist>
 Invariant  <boundary that remains true>
 Seam       <existing interface or pattern being extended>
@@ -65,7 +52,8 @@ Proof      <command or scenario that demonstrates success>
 ```
 
 Resolve product choices that can change the seam before implementation. Record a
-material decision in the plan when future work needs its rationale.
+material decision in the issue's notes (`bd update <id> --notes ...`) when future
+work needs its rationale.
 
 Advance when every field names actual behavior, an established code seam, or an
 executable proof.
@@ -86,71 +74,47 @@ For each coherent behavior that advances the contract:
 6. Repair from the failing evidence, rerun the check, and continue with the next
    settled behavior.
 
-Keep increments in the implementer context. Persist progress and invoke independent
-review at the milestone boundaries below. Use one deliberate red probe when the new
-seam or its proof has not yet demonstrated that it can fail.
+Use one deliberate red probe when the new seam or its proof has not yet
+demonstrated that it can fail.
 
 If two repair attempts produce the same result without new evidence, stop changing
 code. Preserve the failing command and output, then report the exact missing decision,
 access, or observable signal.
 
-An increment is complete when its intended assertion is green and the spine heartbeat
-is green when separate.
-
-## Persist milestone outcomes
-
-Durability follows observable progress:
+## Record outcomes in Beads
 
 | Event | Durable action |
 | --- | --- |
-| Plan box demonstrably complete | Invoke `bdx:check <bd-id> "<unique checkbox fragment>" --quiet` |
-| Material tradeoff, divergence, or deferral | Append one concise decision-log entry |
-| Requested milestone complete | Post one Beads comment naming the behavior and evidence |
-| Human decision or missing access | Post the exact question and current evidence |
-| Context rotation or interruption | Invoke `bdx:dump` once |
+| Material tradeoff, divergence, or deferral | Update the issue's notes |
+| Mid-flight finding | `bd comment <id> "..."` |
+| Human decision or missing access | Comment with the exact question and current evidence |
+| Context rotation or interruption | Comment naming the current frontier and next proof |
 
-Leave a plan box open until its outcome is demonstrated. Durability is complete when
-demonstrated plan boxes are ticked and the latest Beads comment names the current
-frontier and next proof.
-
-## Gate the milestone
+## Gate the phase
 
 When the contract's behavior is working:
 
 1. Run the broader relevant tests, typecheck, lint, build, or end-to-end scenario for
    the affected product area.
-2. Run one fresh-context `bdx:quality-audit light` over the milestone diff.
+2. Run one fresh-context `bdx:quality-audit light` over the phase diff.
 3. Repair each demonstrated blocking defect and rerun the affected proof and broad
    gate. Review the repair delta when it changes the audited mechanism.
-4. Tick every demonstrably complete plan box with
-   `bdx:check <bd-id> "<unique checkbox fragment>" --quiet`.
-5. Post one Beads comment with the observable result, verification commands, review
-   verdict, and concrete deferred work.
+4. Post one closing comment on the child issue with the observable result,
+   verification commands, review verdict, and concrete deferred work, then
+   `bd close <child> --reason "..."` unless the issue asks for human approval first.
 
-The milestone is complete when the broad gate exits successfully, the fresh review
-has no unresolved blocking finding, and every ticked plan box is true in the running
+The phase is complete when the broad gate exits successfully, the fresh review has no
+unresolved blocking finding, and the acceptance criteria are true in the running
 system.
-
-## Preserve a blocked frontier
-
-When implementation needs a consequential decision, unavailable access, a reliable
-proof, separation from overlapping user work, or a fresh context, preserve the
-frontier with `bdx:dump` and a concise Beads comment. Name the single decision, access
-grant, command, or re-entry action that resumes the milestone.
 
 ## Report
 
-Emit one compact report at milestone completion or handoff:
-
 ```text
-build-loop: <milestone complete | handoff reason>
+build-loop: <phase complete | handoff reason>
 
   Built    <observable behavior now working>
   Proof    <narrow checks and broad gate>
   Review   <fresh-review verdict>
-  Durable  <plan boxes and Beads update>
-  Next     <next milestone, close, or exact re-entry action>
+  Beads    <comment posted, issue closed or awaiting approval>
+  Next     <next ready child, or exact re-entry action>
 ```
-
-Finish with the milestone report. `bdx:close` owns the separate task-lifecycle
-boundary.

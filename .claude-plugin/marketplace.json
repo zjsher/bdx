@@ -7,7 +7,7 @@
     {
       "name": "bdx",
       "source": "./",
-      "description": "Opt-in Beads workflow skills + hooks: bd task lifecycle (plan/attach/dump/summarize/close) + disciplined slice-based implementation (slice/slice-review/slice-loop)."
+      "description": "Skills for coding agents that use Beads as the whole task record: plan epics into phase issues, build each phase with tight checks, review adversarially, and keep the queue honest."
     }
   ]
 }

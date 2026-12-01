@@ -1,10 +1,9 @@
 ---
 name: skeleton
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context. Build the
-  thinnest end-to-end path that runs, with no ledger, bd state, or per-step review.
-  Use for spikes, prototypes, demos, timed work, or a fast start before slice.
+  Use when the win is a running thing fast: spikes, prototypes, demos, timed work, or
+  a fast start before slice. Builds the thinnest end-to-end path that runs, with no
+  ledger, bd state, or per-step review.
 ---
 
 # skeleton
@@ -75,7 +74,7 @@ If asked to continue past the skeleton *without* switching to `/slice`, stay fas
 - **Promote to a persisted check only where it's cheap.** When an increment adds behavior the end-to-end check can't see - a branch, an error path, a computed value - drop in a single assertion or a one-line script for exactly that, *if it costs seconds, not a framework.* Add the one check that would catch this increment regressing; don't build a suite.
 - **Prove-it-can-fail stays selective here.** On the one load-bearing piece, break its check once and watch it go red before restoring - a check you never saw fail is a claim, not a check. Skip the ritual on the trivial ones. This is the single place skeleton borrows `/slice`'s rigor, and only there.
 - **Still no ledger, no bd, no review pass.** The moment you actually need those - a defensible trail, a real review, someone auditing each step - that need *is* the signal to switch to `/slice`, not to bolt the ceremony onto this skill. Fast mode that grows paperwork is just `/slice` with worse discipline.
-- **Phase boundaries are the gate.** When thickening completes a phase (a plan's `###` section, or a seam named up front), leave fast mode briefly: promote the cheap checks into real persisted tests for what the phase added, and run one review over the phase diff (`/slice-review`, or `/quality-audit` for a cold read). Then re-enter fast mode for the next phase. This is what makes fast-thicken production-viable instead of interview-only - the regression net accumulates per phase, not per increment, and a defect is caught at the seam it was born in, not at ship.
+- **Phase boundaries are the gate.** When thickening completes a phase (a phase child issue, or a seam named up front), leave fast mode briefly: promote the cheap checks into real persisted tests for what the phase added, and run one review over the phase diff (`/slice-review`, or `/quality-audit` for a cold read). Then re-enter fast mode for the next phase. This is what makes fast-thicken production-viable instead of interview-only - the regression net accumulates per phase, not per increment, and a defect is caught at the seam it was born in, not at ship.
 
 This is the lane for a timed build - interview, demo, spike: land more real behavior, show green checks, keep one or two that can genuinely fail, and never spend a minute on a record no one in the room will read. (For a throwaway build, skip the phase gate too - it exists for code that outlives the session.)
 
@@ -101,4 +100,4 @@ Safety - the one dangerous misread is treating an existing spine as new and clob
 - This is the **compressed front-half of `/slice`'s first invocation** - same walking-skeleton philosophy, ceremony stripped for wall-clock.
 - **Hands off to `/slice`** (per-increment rigor + review trail), **`/slice-loop`** (autonomous finish), or nothing. Once the spine runs, those thicken it; this skill only gets it alive.
 - **When to reach for which:** `skeleton` when a _running thing fast_ is the win - spike, prototype, demo, timed interview, or the opening move of any build. `/slice` when _defensibility per increment_ is the win - high-stakes change, review trail needed, someone watching each step. Same spine-first instinct; opposite ceremony budget.
-- Deliberately shares **nothing** with the bd lifecycle or `.claude/self-check.md` - it neither reads nor writes them. Durability is not skeleton's job: if you want a durable record around a fast build, that is the **lifecycle skills composing around it** - `attach` (or `plan`) to a task, run `/skeleton` inside it, `dump`/`summarize` to write the record when you want it. skeleton stays oblivious to all of it. If instead you want the per-increment *audit trail* baked into the implementation itself, that is `/slice`, not a flag here.
+- Deliberately shares **nothing** with Beads or `.claude/self-check.md` - it neither reads nor writes them. Durability is not skeleton's job: if you want a durable record around a fast build, do it around the skill, not inside it - `bd show <id>` + `bd update <id> --claim` (or `bdx:plan` for new work) before, run `/skeleton`, then a `bd comment` or closing comment + `bd close` after. skeleton stays oblivious to all of it. If instead you want the per-increment *audit trail* baked into the implementation itself, that is `/slice`, not a flag here.

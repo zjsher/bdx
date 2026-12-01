@@ -1,11 +1,9 @@
 ---
 name: slice-review
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context.
-  Review one landed slice in one round under a constrained finding contract:
-  executable reproduction is CONFIRMED, trace-only suspicion is PLAUSIBLE, only
-  CONFIRMED blocks, and an empty findings list is a pass.
+  Use when a slice has just landed and needs review. Reviews it in one round under
+  a constrained finding contract: executable reproduction is CONFIRMED, trace-only
+  suspicion is PLAUSIBLE, only CONFIRMED blocks, and an empty findings list is a pass.
 ---
 
 ## Codex host execution (mandatory)
@@ -42,12 +40,12 @@ The implementer (`slice`) and this reviewer read the same living checklist so th
 
 ## Process
 
-1. Parse `$ARGUMENTS`: an optional leading persona slug (matches a file in `$AGENT_HOME/personas/`), then the target. Missing target -> default to the working diff (`git diff`), then staged, then `HEAD`.
-2. Resolve the target - `git diff` / `git show` for a ref, `bd show <id>` + its plan for a bd-id, a file read for a path. **The diff is the scope boundary** for rule 1.
+1. Parse `$ARGUMENTS`: an optional leading persona slug (one `bdx:persona` knows), then the target. Missing target -> default to the working diff (`git diff`), then staged, then `HEAD`.
+2. Resolve the target - `git diff` / `git show` for a ref, `bd show <id>` (description, design, acceptance, notes, comments) for a bd-id, a file read for a path. **The diff is the scope boundary** for rule 1.
 3. Read `.claude/self-check.md` at the git root if present. If a persona slug was given, load it via `bdx:persona`.
 4. Walk the changed code. For each candidate defect, trace a concrete failure scenario through the real code (rule 2), then try to demonstrate it with an executable repro - run it, watch it exhibit the failure (rule 3). Demonstrated -> CONFIRMED; trace-only -> PLAUSIBLE. Drop anything out of scope (rule 1) to the backlog.
 5. Run the mutation probe (rule 4): break the most load-bearing changed line, run the slice's checks, expect red, restore. Green silence -> CONFIRMED coverage-gap finding.
-6. Emit the review card (below). `bd create` each PLAUSIBLE finding and each out-of-scope item; put the bd-ids in the card.
+6. Emit the review card (below). `bd create` each PLAUSIBLE finding and each out-of-scope item (add `--deps discovered-from:<id>` when a task issue is in scope); put the bd-ids in the card. When a task issue is in scope, post the verdict line as `bd comment <id> "review: <slice> · <verdict>"`.
 7. For each CONFIRMED finding, append the preventing line to `.claude/self-check.md` (rule 7).
 8. **Halt.** Do not fix the findings yourself and do not re-review - the footer hands back to `/slice`.
 

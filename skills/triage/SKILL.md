@@ -1,135 +1,70 @@
 ---
 name: triage
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context.
-  Drain BDX inbox and unscoped bd queues by merging each item into existing work or
-  creating a planned task. Use scope or plan for a single item. Triage structures
-  work for later attach and never starts execution.
+  Use when quick-captured or unplanned bd issues have piled up and need sorting.
+  Merges each into existing work or turns it into a planned issue using the
+  bdx:plan conventions. Triage structures work for later and never starts execution.
 ---
 
 ## Codex host execution (mandatory)
 
 When the harness is Codex, invoke every shell tool call that runs `bd` with `sandbox_permissions: "require_escalated"`; for a direct `bd ...` command, also set `prefix_rule: ["bd"]`. The installed allow rule only pre-approves escalation—it does not move a default call outside the workspace sandbox. This applies to read-only commands too. If a sandboxed call reports a Dolt connection failure, retry at host level before diagnosing Dolt as down; wrappers inherit the sandbox. Claude Code and other non-Codex harnesses must ignore this section and use their normal execution path.
 
-Turn mobile-captured work (inbox markdown or bare `bd create` items) into real task state. By default, drains **both** sources: for each item, append to an existing bd issue (if there's a clear active workstream) or seed a new task via `plan` / `scope`. Output is always tasks ready to be picked up later via `attach` — triage never starts execution.
+Turn quick captures (`bd create "<title>"` with little else) into issues someone can pick up cold. For each item: merge it into an existing issue when it is clearly the same workstream, or plan it in place. The output is a set of issues ready for `bd ready`; triage never claims or starts them.
 
-**Trigger**: the capture queue (inbox files + unscoped bds) needs draining. **Skip** for one-off conversions — use `scope` directly on a single bd-id, or `plan` to convert one inbox note by hand.
+**Trigger**: the unplanned queue needs draining. **Skip** for a single item you already understand—run `bdx:plan <id>` directly.
 
-## Sources
+## Worklist
 
-Triage draws from two independent queues:
-
-1. **Inbox** — files in `$AGENT_HOME/inbox/`. Created by the phone capture flow. Content is free-form markdown; the file itself gets deleted on success.
-2. **Unscoped bd** — `bd list --no-labels -s open,in_progress --no-pager` (plus stale `--empty-description` filter if applicable). Items created directly via `bd create` that never went through `plan`, so they have no project label. The bd issue is preserved across triage — we add labels / scope it, never delete.
-
-## Modes (argument grammar)
-
-Arguments disambiguate by shape:
-
-| `$ARGUMENTS` | Mode |
+| `$ARGUMENTS` | Worklist |
 |---|---|
-| (empty) | drain **both** sources (default) |
-| `inbox` | inbox files only |
-| `bd` | unscoped bd issues only |
-| `<filename>` (exists in inbox dir) | single inbox file |
-| `bd-<id>` (matches `bd-[a-z0-9]+`) | single unscoped bd issue |
+| (empty) | every open, top-level, unplanned issue |
+| `<id>` | that one issue |
 
-Parse order: literal keyword → bd-id regex → filename lookup → otherwise error.
+An issue is **unplanned** when it is open or in progress, has no parent, and is missing a description, design, or acceptance. Build the list with `bd list -s open,in_progress --no-parent --json` and keep entries whose description, design, or acceptance field is absent or empty (empty fields are omitted from the JSON) (`bd list --empty-description` is a quick first cut). Skip epics that already have children. Process oldest first. For another repository, prefix commands with `bd -C <repo>`.
 
-## What this skill does (per item)
+## Per item
 
-0. **Load the manifest** once at the start of the run: read `$AGENT_HOME/manifest.md`, build an in-memory map of `slug → {path, components[], aliases[]}`. Also build a reverse index `alias → slug`. Authoritative list of valid labels.
-1. **Read the item.**
-   - Inbox file: read the file, extract core intent in 1–2 sentences.
-   - Unscoped bd: `bd show <id>`, use title + description as the content surface.
-   Match content against manifest slugs, aliases, and component names to derive label candidates. Always store canonical slugs (never aliases) as labels. Build search keywords.
-2. **Search for existing matches.** `bd search "<keywords>"` + `bd list -l <project> -s open,in_progress,blocked` for the active queue. Look at top 5 candidates by relevance. Exclude the item itself from candidates when triaging a bd (don't match it to itself).
-3. **Decide attach vs create/scope:**
-   - **Unambiguous match** (same bug, obvious continuation, high similarity) → attach silently.
-   - **Unambiguous new** (no relevant candidates, novel topic) → create/scope silently.
-   - **Ambiguous** (plausible match but not certain) → defer to the ambiguous queue (see below); do NOT guess.
-4. **Execute the decision** (for unambiguous items). Action differs by source:
+1. **Read it.** `bd show <id>`, including comments. Extract the intent in one or two sentences and a few search keywords.
+2. **Search for matches.** `bd search "<keywords>"` and `bd list -s open,in_progress,blocked`. Consider the top five candidates, excluding the item itself.
+3. **Classify.**
+   - **Merge (clear)**: same bug, obvious continuation, or a step of an existing epic.
+   - **Plan (clear)**: no relevant candidate; a new piece of work.
+   - **Ambiguous**: a plausible match you are not sure of. Defer it; do not guess.
+4. **Act on clear items.**
+   - Merge into an issue: `bd comment <target> "merged from <id>: <title> — <body>"`, then `bd supersede <id> --with <target>`. If the capture changes the target's scope, say so in the same comment so the target's design and acceptance get revisited.
+   - Merge as a new phase of an epic: `bd update <id> --parent <epic>`, fill its fields per `bdx:plan`, and add `bd dep add` if it must follow an existing child.
+   - Plan: fill the issue in place following `bdx:plan` (description, design, acceptance, notes; children per phase when multi-step). Keep the original capture text in the description. Where the capture lacks the information for a real design or acceptance, write what is known and put the gaps in notes as open questions rather than inventing detail.
+5. **Record** one line per item for the report. A failure on one item does not stop the batch.
 
-   | Decision | Inbox source | Unscoped bd source |
-   |---|---|---|
-   | **Attach** | `bd comment <target> "inbox: <verbatim content>"` | `bd comment <target> "merged from bd-xxx: <title> — <body>"`, then `bd supersede bd-xxx --with=<target>` |
-   | **Create/Scope** | run `plan` with the inbox content as the seed (derives labels, priority `-p 2` default, status `open`) | run `scope bd-xxx` (adds labels, writes plan file, preserves original description inside plan Context) |
-   | **Cleanup** | `rm` inbox file after success | nothing — the bd stays, now scoped |
+## Ambiguous items
 
-   If attaching an inbox note changes scope of the target, add a second comment flagging "plan may need update".
-5. **Log** the action (one line per item) for the final report. For inbox attaches/creates, only delete the file after the bd operation succeeded.
-
-## Handling ambiguous items
-
-After the silent pass, surface ambiguous items to the user as a single batch at the end:
+After the silent pass, present ambiguous items as one batch:
 
 ```
-3 items need a decision:
+2 items need a decision:
 
-1. inbox: "fix five9 timeout on large list imports" — possibly related to bd-83p (listscrub list import bug)
-   [a]ttach to bd-83p / [c]reate new / [s]kip for now
-
-2. bd-abc: "dashboard layout broken" — possibly related to bd-77x (dashboard refactor)
-   [a]ttach to bd-77x / [s]cope as own task / [k]skip for now
-
-3. ...
+1. bd-abc "dashboard layout broken" — possibly part of bd-77x (dashboard refactor)
+   [m]erge into bd-77x / [p]lan as its own issue / [s]kip
+2. ...
 ```
 
-User answers per-item; process their choices. Skipped items stay in place (inbox file untouched; bd stays unscoped).
+Apply the answers. Skipped items stay as they are and come up on the next run.
 
-Note the label difference per source: inbox items use [c]reate, bd items use [s]cope (mnemonic for `scope`). Both mean "this item becomes its own task." For bd items, [k]skip is used instead of [s]kip to avoid colliding with scope.
-
-## Final report
-
-At the end of a run, print a compact summary broken out by source:
+## Report
 
 ```
-Triaged 11 items — 7 scoped/created, 3 attached, 1 skipped.
-
-Inbox (5):
-  created  bd-abc  "refactor auth middleware"       (listscrub, api)
-  created  bd-def  "dark mode for dashboard"        (listscrub, ui)
-  attached bd-83p  "+inbox comment re: five9 timeout"
-
-Unscoped bd (6):
-  scoped   bd-ghi  "fix login regression"           (workflows, api)
-  scoped   bd-jkl  "add export button"              (quickforms, vue)
-  attached bd-mno  "merged into bd-77x (dashboard refactor)"
-
-Skipped:
-  inbox/wait-for-decision.md
-  bd-pqr  "needs more context before scoping"
+Triaged 6 issues — 3 planned, 2 merged, 1 skipped.
+  planned  bd-ghi  "fix login regression"     (2 phases: bd-ghi.1, bd-ghi.2)
+  planned  bd-jkl  "add export button"        open questions: export format
+  merged   bd-mno  → bd-77x  (dashboard refactor)
+  skipped  bd-pqr  needs more context
 ```
 
 ## Rules
 
-- **Never start executing work.** Triage converts capture to task; that's it. Items stay in `open` (new/scoped) or `in_progress` (attach of inbox) — execution is a separate deliberate act via `attach`.
-- **Never rewrite an existing plan.** When attaching, the note goes into a `bd comment`, not into the plan file. When scoping, `scope` guards against existing plans.
-- **Err toward creating/scoping on auto-decisions.** A lossy capture merged into the wrong task is worse than a slight duplication. If the match isn't clearly the same workstream, treat the item as ambiguous and surface it.
-- **Silent pass first, then surface ambiguities.** Users skimming the final report want to see *what was done*, not N interactive prompts. Batch the asks at the end.
-- **Don't auto-delete inbox files if anything failed.** Only `rm` after the bd operation succeeded. A failed triage on one item should not stop the others; log and continue.
-- **For bd sources, never modify the issue until a decision is executed.** Don't update labels or status during the silent pass until we know the decision — attaches use `bd supersede`, scopes use `scope`.
-- **Skipped items stay.** Inbox files untouched; bd items remain unscoped. They'll come up again on the next triage run.
-
-## Process
-
-1. **Parse `$ARGUMENTS`** to determine mode:
-   - empty → both sources
-   - `inbox` → inbox only
-   - `bd` → unscoped bd only
-   - looks like bd-id (`bd-[a-z0-9]+`) → single bd item
-   - looks like filename that exists in `$AGENT_HOME/inbox/` → single inbox file
-   - otherwise → error with usage hint.
-
-2. **Build the worklist**:
-   - Inbox source: `ls $AGENT_HOME/inbox/` sorted by `mtime` oldest-first (or the single filename).
-   - Unscoped bd source: `bd list --no-labels -s open,in_progress --no-pager` (or the single `bd show <id>`).
-   - If combined mode, concatenate with inbox first (capture order), then bd (typically fewer). Preserve source identity per item.
-   - If empty, print "Nothing to triage" and stop.
-
-3. **Silent pass**: for each item, read content, extract intent + keywords, search bd, classify as `attach-clear`, `new-clear`, or `ambiguous`. For the two clear buckets, execute immediately and clean up. Track failures to report — don't abort the batch.
-
-4. **Ambiguous pass**: present ambiguous items as a numbered list with candidate matches. Ask for per-item decisions in one round. Apply the decisions.
-
-5. **Report**: print the compact summary with source breakdown (created, scoped, attached, skipped, failed).
+- **Never start execution.** No `--claim`, no status changes beyond what supersede does, no code edits.
+- **Err toward planning over merging.** A capture merged into the wrong issue is lost; a slight duplicate is cheap. When unsure, it is ambiguous.
+- **Silent pass first, then ask once.** The user wants to see what was done, not answer N prompts.
+- **Don't modify an item until its decision is made.** No partial field edits during classification.
+- **Don't rewrite a target's fields when merging.** The merge goes in a comment; revising the target's design or acceptance is a separate `bdx:plan` pass with the user.

@@ -1,23 +1,31 @@
 ---
 name: slice
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context. Implement
-  one bounded, executable-verified increment per turn, walking-skeleton first, then
-  halt for review. Use skeleton for a ceremony-free fast start.
+  Use when asked to build the next increment of a Beads-tracked task one reviewable
+  step at a time. Implements one bounded, executable-verified increment per turn,
+  walking-skeleton first, then halts for review. Use skeleton for a ceremony-free
+  fast start.
 ---
 
 # slice
 
 Implement in **reviewable units, not deployable units.** One slice, verified, narrated, then stop. This is the opposite of "begin implementing the whole plan" - it keeps the human's judgment visible and every line defensible.
 
+## Codex host execution (mandatory)
+
+When the harness is Codex, run every shell tool call containing `bd` with
+`sandbox_permissions: "require_escalated"`; for a direct `bd ...` command, also set
+`prefix_rule: ["bd"]`. Treat a sandboxed Dolt connection failure as inconclusive and
+retry at host level. Claude Code and other non-Codex harnesses must ignore this section
+and use their normal execution path.
+
 ## Core contract (do not violate)
 
 1. **One slice per invocation.** Never implement the whole plan in a single run.
-2. **First invocation on a fresh task = build the WALKING SKELETON**: the thinnest end-to-end path that actually runs and can be demoed. Not "item 1 of a sequential plan" - the *spine*. (URL shortener: `POST /shorten` -> in-memory store -> `GET /:code` -> 302. Nothing else.) The ceremony-free version of this move is `/skeleton`; slice's first increment builds the same spine but with the full executable check + ledger row, for when the trail matters from line one.
+2. **First invocation on a fresh task = build the WALKING SKELETON**: the thinnest end-to-end path that actually runs and can be demoed. Not "item 1 of a sequential plan" - the *spine*. (URL shortener: `POST /shorten` -> in-memory store -> `GET /:code` -> 302. Nothing else.) The ceremony-free version of this move is `/skeleton`; slice's first increment builds the same spine but with the full executable check + ledger note, for when the trail matters from line one.
 3. A **slice** = the smallest change that (a) moves the spine forward and (b) can be verified on its own. If proving it takes more than ~1 verify step, it's too big: split it.
 4. **Verify with an executable, pass/fail check - not an eyeball.** Every slice lands with something that *can fail on its own*: a unit test, an assertion, or a script that exits non-zero on mismatch. Run it, show the result. A command that only prints output but can never fail is not verification - and neither is a test that passes because of how you configured its own mock. **Prove it can fail:** break the exact thing the check names, watch it go red, restore. A check you never saw fail is a claim, not a check. Prefer checks that **persist and re-run** so the skeleton stays green as later slices thicken it - a growing regression net, not one-off commands. (Weight scales: a curl that greps for the expected status and exits non-zero otherwise counts; you don't need a full framework for the skeleton.) Claim nothing you did not run.
-5. **Log, then HALT.** Append one row to the decision ledger (see below), then stop. Do not roll into the next slice.
+5. **Log, then HALT.** Append one line to the decision ledger (see below), then stop. Do not roll into the next slice.
 
 ## Slice-sizing rules
 
@@ -36,7 +44,7 @@ test. It degrades to the strongest check the slice's medium allows:
 - **Docs / content** -> builds or renders without error, link-check passes.
 
 If a slice genuinely has *no* observable outcome to check, it is almost never a slice -
-it is a **decision** (log it in the plan's Decision log, don't fake a test) or it is
+it is a **decision** (log it in the issue's notes, don't fake a test) or it is
 incomplete until paired with the code that consumes it. "Untestable" is usually a sign
 the unit is really planning, not implementation.
 
@@ -143,7 +151,7 @@ action*. Pick exactly one state:
 - **Spine still growing** ->
   `Review the diff above. When it looks right, run /slice to build: <next slice>.`
 - **Spine complete, feature functionally complete** ->
-  `Feature is functionally complete. Suggested: review the deferred list in the decision log, then run a post-implementation audit (/quality-audit or /code-review).`
+  `Feature is functionally complete. Suggested: review the deferred items in the issue's notes, then run a post-implementation audit (/quality-audit or /code-review).`
 - **Spine complete, deferred items remain that the user may want** ->
   `Spine is complete and working. Deferred: <items>. Run /slice <item> to pick one up, or stop here if not needed.`
 - **Blocked** (verify failed, decision needed, missing input) ->
@@ -156,40 +164,34 @@ Rules:
 
 ## Decision ledger (persist what you traded away)
 
-After emitting the card, append **one row** to the task's decision ledger - the running
-ADR where tradeoffs / risks / deferrals accumulate so they can be reviewed, fed to a
+After emitting the card, append **one line** to the task's decision ledger - the running
+record where tradeoffs / risks / deferrals accumulate so they can be reviewed, fed to a
 later audit, or read aloud when presenting.
 
-**The ledger lives in the plan file - always.** Append a `## Decision log` section to
-the plan file this task was planned from, and add rows there. The plan is the per-task
-ADR (one per bd, found by `grep <bd-id>`); keeping the log with the spec means one doc
-carries both what you intended and what you traded away.
+**The ledger lives in the Beads issue's notes.** Append to the phase child issue being
+worked (or the task issue when there is no epic):
+
+    bd update <id> --append-notes "slice 2 · redirect · 302 over 301, no cache · risk: - · deferred: custom alias"
 
 Rules:
-- Add the `## Decision log` header + table on the first slice; append one row per slice after.
-- Same terseness as the card: `<=10 words` per cell, `-` for a genuinely empty cell.
-- **Append only.** Never rewrite prior rows - the log is the history of what you chose.
-- If writing is impossible, skip silently and add a one-line `Ledger:` note under the
-  card instead. Never block the slice on the log.
-
-Section appended to the plan file:
-
-    ## Decision log
-
-    | # | Slice          | Decision · tradeoff              | Risk                    | Deferred            |
-    |---|----------------|---------------------------------|-------------------------|---------------------|
-    | 1 | skeleton       | in-memory store over Redis      | no persistence on crash | auth, analytics     |
-    | 2 | redirect       | 302 over 301, no cache          | -                       | custom alias        |
+- Shape: `slice <n> · <title> · <decision/tradeoff> · risk: <...> · deferred: <...>`,
+  `<=10 words` per field, `-` for a genuinely empty field.
+- **Append only.** Never rewrite prior lines - the log is the history of what you chose.
+- If no issue is in scope or the write fails, skip it and add a one-line `Ledger:` note
+  under the card instead. Never block the slice on the log.
 
 ## Arguments
 
 `$ARGUMENTS` may name a specific slice, or the overall task, or be empty:
-- **Names the task, no skeleton yet** -> build the walking skeleton.
+- **Names the task, no skeleton yet** -> build the walking skeleton. Read the issue first
+  with `bd show <id>` (description, design, acceptance, notes, comments); if it is an
+  epic, work the next ready child (`bd ready`) and claim it with `bd update <child> --claim`.
 - **Names a specific slice** -> build exactly that slice, nothing adjacent.
 - **Empty** -> propose the next slice from current state, then build that one.
 
 ## Composition
 
-- Runs *after* a plan/spec step (e.g. a scoped spine). It does not plan; it executes one increment of a plan.
+- Runs *after* a plan step (`bdx:plan`: an epic with one child issue per phase). It does not plan; it executes one increment of a phase.
+- Closing is a phase step, not a slice step. Once a reviewed slice makes the phase's acceptance true, close the child with a closing comment (what shipped, how it was verified) and `bd close <child> --reason "..."`.
 - Pairs with an adversarial pre-gate (defend the slice's design) and a post-implementation audit (security / scale pass) once the spine is complete.
 - **Pairs with `/slice-review` per slice.** slice builds and verifies one increment; slice-review gates it once under a finding-contract (concrete failure scenario required, CONFIRMED blocks / PLAUSIBLE backlogged, empty = PASS, one round), then hands back. That replaces review-until-clean - which terminates by exhaustion against an adversary that must always find something - with implement -> review-once -> fix-confirmed -> next. Confirmed findings ratchet into `.claude/self-check.md`, which this skill's pre-review self-check then runs, so the reviewer converges toward empty.

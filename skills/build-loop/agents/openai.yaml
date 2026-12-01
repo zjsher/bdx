@@ -1,4 +1,4 @@
 interface:
   display_name: "Build Loop"
-  short_description: "Implement a settled milestone with tight checks"
-  default_prompt: "Use $build-loop to implement the current planned milestone, proving each behavior with the tightest executable check and persisting progress at milestone boundaries."
+  short_description: "Implement a settled phase with tight checks"
+  default_prompt: "Use $build-loop to implement the next ready phase of a Beads epic, proving each behavior with the tightest executable check and recording outcomes in Beads."

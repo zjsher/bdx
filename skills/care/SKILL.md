@@ -1,8 +1,7 @@
 ---
 name: care
 description: >-
-  Opt-in BDX only—use on an explicit request for this skill, or inside a session
-  activated by bdx:plan, bdx:attach, bdx:scope, or BDX auto-attach context. Load a
+  Use before implementation or review to load a
   terse built-in or custom index of failure and quality anchors before implementation
   or review. This widens attention only; it does not authorize findings or unasked
   code.
@@ -26,7 +25,7 @@ Resolve `$ARGUMENTS` in this order:
 1. **Empty** -> load the built-in index below, one-line acknowledgment.
 2. **An area name** (`data`, `resilience`, `scale`, `security`, `design`, `ops`) -> load the built-in index and echo that section's anchors verbatim after loading - saying them again is what sharpens attention there.
 3. **A path** (contains `/` or ends in `.md`, and the file exists) -> **read that file and inject it as the index instead of the built-in one.** The custom file replaces the built-in list entirely; close the injection with `== APPENDED THE "<filename>" INDEX ==` so the swap is visible.
-4. **Any other word** -> try `$AGENT_HOME/care/<word>.md` (the saved-index convention, mirroring `$AGENT_HOME/personas/`). Found -> inject as in 3. Not found -> say so and fall back to the built-in index; never silently guess.
+4. **Any other word** -> try `~/.agents/care/<word>.md` (the saved-index convention, mirroring `~/.agents/personas/`). Found -> inject as in 3. Not found -> say so and fall back to the built-in index; never silently guess.
 
 Custom index files are plain markdown - whatever anchors the domain needs (a frontend index, a data-pipeline index, an infra index, a compliance list). No frontmatter required. The directory is user-created and optional.
 
@@ -95,4 +94,4 @@ ACCESSIBILITY - keyboard, contrast, screen reader on anything user-facing?
 - **Pairs with `skeleton`/`slice`**: anchors noticed while implementing feed the Deferred list and the ledger, never the diff (rule 2).
 - **Sits under `.claude/self-check.md`**: this is the generic tier - static priors for day one; self-check is the earned, per-repo tier that outranks it and keeps growing via the review ratchet.
 - **Not a persona**: use `bdx:persona` when you want an opinionated voice; use this when you want the noticing without the personality. They stack fine.
-- **Custom indexes** live at `$AGENT_HOME/care/<name>.md` (same convention as `$AGENT_HOME/personas/`): per-domain attention lists - frontend, data-pipeline, infra, compliance - swapped in via the argument. The built-in index stays the general-software default; a custom index is for when the domain's failure modes aren't general.
+- **Custom indexes** live at `~/.agents/care/<name>.md` (same convention as `~/.agents/personas/`): per-domain attention lists - frontend, data-pipeline, infra, compliance - swapped in via the argument. The built-in index stays the general-software default; a custom index is for when the domain's failure modes aren't general.

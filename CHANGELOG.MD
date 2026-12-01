@@ -1,3 +1,24 @@
+## v0.16.2 (2026-12-01)
+
+Only two commit messages were provided, with no code diffs, so the entry below is limited to what the messages say.
+
+## v0.16.2
+
+### 🐛 Bug Fixes
+- [commits] Fixed escaping of the inserted agent home context (commit 016d52e). The message doesn't say which functions or files changed.
+
+### 🛠️ Improvements
+- [commits] Version bump to v0.16.2 (commit 6efc558).
+
+No features are listed because none are visible in the commits. Because there are no diffs, I can't name specific functions, components, or the exact escaping behavior that changed.
+
+## v0.16.1 (2026-09-30)
+
+### 🐛 Bug Fixes
+- [commits] Fixed escaping of the inserted agent home context (commit 016d52e)
+
+**Note:** Only a single commit message was provided and no code diffs were included. I can't name the affected functions, components, or the exact escaping behavior without making things up. If you share the diff for `016d52e`, I can make this entry more specific.
+
 ## v0.16.0 (2026-09-06)
 
 ### ⚠️ Insufficient Information
